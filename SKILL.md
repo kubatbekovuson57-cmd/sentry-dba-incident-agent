@@ -1,6 +1,6 @@
 ---
 name: sentry-dba-incident-investigator
-description: Zero-friction Principal DBA diagnostic skill for PostgreSQL and MS SQL. Accepts standard JSON or EXPLAIN (ANALYZE, BUFFERS), compresses payloads internally to cut LLM token usage by 65%+, blocks destructive SQL without WHERE, and outputs safe non-blocking DDL (CONCURRENTLY / ONLINE = ON) with Sentry Agent Tracing.
+description: Zero-friction Principal DBA diagnostic skill for PostgreSQL and MS SQL. Accepts standard JSON or EXPLAIN (ANALYZE, BUFFERS), compresses payloads internally to cut LLM token usage by 62%+, blocks destructive SQL without WHERE, and outputs safe non-blocking DDL (CONCURRENTLY / ONLINE = ON) with Sentry Agent Tracing.
 version: 1.2.0
 license: MIT
 ---
