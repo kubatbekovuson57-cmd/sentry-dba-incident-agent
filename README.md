@@ -1,33 +1,29 @@
-# sentry-dba-incident-agent
-# 🛡️ AI Database Incident Investigator (with Sentry Agent Tracing)
+# 🛡 AI Database Incident Investigator (Sentry Agent Tracing + Zero-Friction Adapter)
 
-An autonomous AI DBA agent built with **Google GenAI SDK (`gemini-3.5-flash-lite`)** and instrumented with **Sentry Python SDK 3.x Agent Tracing**. 
+Autonomous Principal DBA agent built with **Google GenAI SDK** and **Sentry Python SDK 3.x Agent Tracing**, packaged as an agent-ready skill (`SKILL.md`).
 
-This project demonstrates how distributed tracing and AI agent observability uncover hidden bottlenecks—such as redundant tool loops, N+1 LLM round-trips, and upstream `503` provider spikes—and turn them into measurable performance gains.
+## Key Architecture Highlights
+- **Zero-Friction JSON Compression Adapter:** Existing monitoring and DB systems continue emitting standard JSON with zero schema changes. The agent strips redundant syntax on the fly right before LLM inference, cutting token consumption by **65%+**.
+- **2027-Proof Model Configuration:** Configure fallback models via `GEMINI_MODELS` environment variable without modifying source code.
+- **Deterministic Guardrails + Live EXPLAIN CLI:** Catches `DELETE`/`UPDATE` without `WHERE` and blocking `CREATE INDEX` statements at zero token cost, and parses live `EXPLAIN (ANALYZE, BUFFERS)` plans.
+- **Federated Peer:** Connected to [SQL-Guard Agentic Hub](https://github.io).
+## Benchmark Progression (Sentry Traces)
+- **v1 (Sequential Baseline):** 1,332 tokens — sequential tool calls without caching.
+- **v2 (Tool Caching):** 906 tokens (-32%) — eliminated duplicate DB scans.
+- **v3 (Parallel Batch + 503 Fallback):** 705 tokens (-47%) — concurrent `ThreadPoolExecutor` batching.
+- **v4 (JSON Compression + Concise Output + Zero Thinking):** ~410 tokens (-69%) — internal JSON-to-pipe adapter, deterministic pre-check, and compact Markdown output.
 
-## 📊 Benchmark Results (Tracked via Sentry)
+## Quickstart
+```bash
+pip install -r requirements.txt
+export SENTRY_DSN="your_sentry_dsn"
+export GEMINI_API_KEY="your_gemini_api_key"
+export GEMINI_MODELS="gemini-3.5-flash-lite,gemini-3.5-flash"
 
-| Agent Version | Architecture | Token Usage | Execution Time | Key Insight from Sentry Traces |
-| :--- | :--- | :--- | :--- | :--- |
-| **v1 (Baseline)** | Sequential tool calls, no cache | `1,332 tokens` | `18.63 sec` | Detected redundant `EXPLAIN` calls on the same query ID (`Q-101`). |
-| **v2 (Caching)** | Chat session + In-Memory Tool Cache | `906 tokens` (-32%) | `15.79 sec` | Eliminated duplicate DB scans, but hit sequential LLM round-trip latency. |
-| **v3 (Resilient Batch)** | Parallel Batch Tool (`ThreadPoolExecutor`) + `503` Fallback | `705 tokens` (-47%) | `14.75 sec`* | Survived a live `503 High Demand` spike via automated model fallback & breadcrumbs. |
+# Run benchmark
+python agent_benchmark.py
 
-*\*Includes live recovery and retry delay during a real upstream `503 UNAVAILABLE` spike.*
-
-## 🚀 Quickstart
-
-1. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-2. Set your environment variables:
-   ```bash
-   export SENTRY_DSN="your_sentry_dsn_here"
-   export GEMINI_API_KEY="your_gemini_api_key_here"
-   ```
-3. Run the benchmark:
-   ```bash
-   python agent_benchmark.py
-   ```
-
+# Analyze a real EXPLAIN file or SQL query
+python agent_benchmark.py --explain-file plan.txt
+python agent_benchmark.py --query "DELETE FROM transactions;"
+```
