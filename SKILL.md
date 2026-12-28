@@ -34,4 +34,4 @@ python agent_benchmark.py --query "DELETE FROM transactions;" --json
 ```
 
 ## Connected Ecosystem
-Federated partner node to **SQL-Guard Agentic Hub** (`https://github.io`) for interactive B-Tree TCO modeling, PII leak attestation, and Human-in-the-Loop approval gates.
+Federated partner node to **SQL-Guard Agentic Hub** (`https://[github.io](https://kubatbekovuson57-cmd.github.io/agentic-sql-guard/)`) for interactive B-Tree TCO modeling, PII leak attestation, and Human-in-the-Loop approval gates.
