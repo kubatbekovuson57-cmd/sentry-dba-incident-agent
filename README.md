@@ -3,7 +3,7 @@
 Autonomous Principal DBA agent built with **Google GenAI SDK** and **Sentry Python SDK 3.x Agent Tracing**, packaged as an agent-ready skill (`SKILL.md`).
 
 ## Key Architecture Highlights
-- **Zero-Friction JSON Compression Adapter:** Existing monitoring and DB systems continue emitting standard JSON with zero schema changes. The agent strips redundant syntax on the fly right before LLM inference, cutting token consumption by **65%+**.
+- **Zero-Friction JSON Compression Adapter:** Existing monitoring and DB systems continue emitting standard JSON with zero schema changes. The agent strips redundant syntax on the fly right before LLM inference, cutting token consumption by **62%+**.
 - **2027-Proof Model Configuration:** Configure fallback models via `GEMINI_MODELS` environment variable without modifying source code.
 - **Deterministic Guardrails + Live EXPLAIN CLI:** Catches `DELETE`/`UPDATE` without `WHERE` and blocking `CREATE INDEX` statements at zero token cost, and parses live `EXPLAIN (ANALYZE, BUFFERS)` plans.
 - **Federated Peer:** Connected to [SQL-Guard Agentic Hub](https://github.io).
@@ -11,8 +11,7 @@ Autonomous Principal DBA agent built with **Google GenAI SDK** and **Sentry Pyth
 - **v1 (Sequential Baseline):** 1,332 tokens — sequential tool calls without caching.
 - **v2 (Tool Caching):** 906 tokens (-32%) — eliminated duplicate DB scans.
 - **v3 (Parallel Batch + 503 Fallback):** 705 tokens (-47%) — concurrent `ThreadPoolExecutor` batching.
-- **v4 (JSON Compression + Concise Output + Zero Thinking):** ~410 tokens (-69%) — internal JSON-to-pipe adapter, deterministic pre-check, and compact Markdown output.
-
+- **v4 (JSON Compression + Concise Output + Zero-Friction Adapter):** 501 tokens (-62%) — internal JSON-to-pipe adapter, deterministic pre-check, and compact Markdown output.
 ## Quickstart
 ```bash
 pip install -r requirements.txt
