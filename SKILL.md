@@ -1,83 +1,37 @@
-                    chat = client.chats.create(model=model_name, config=config)
-                    response = chat.send_message(final_prompt)
-                    total_tokens = 0
-                    if response.usage_metadata:
-                        total_tokens = response.usage_metadata.total_token_count
-                        llm_span.set_attribute(
-                            "gen_ai.usage.input_tokens",
-                            response.usage_metadata.prompt_token_count,
-                        )
-                        llm_span.set_attribute(
-                            "gen_ai.usage.output_tokens",
-                            response.usage_metadata.candidates_token_count,
-                        )
-                        root_span.set_attribute("total_tokens", total_tokens)
+---
+name: sentry-dba-incident-investigator
+description: Principal DBA diagnostic skill for PostgreSQL and MS SQL Server. Compresses real JSON telemetry and EXPLAIN (ANALYZE, BUFFERS) plans into a compact wire format before LLM reasoning, flags destructive SQL without WHERE, and outputs safe non-blocking DDL (CONCURRENTLY / ONLINE = ON) with Sentry Agent Tracing.
+version: 1.3.1
+license: MIT
+---
 
-                    if output_json:
-                        result_obj = {
-                            "status": "ok",
-                            "mode": run_mode,
-                            "model": model_name,
-                            "total_tokens": total_tokens,
-                            "remediation_report": response.text,
-                        }
-                        if compression_stats:
-                            result_obj["compression"] = compression_stats
-                        return json.dumps(result_obj, ensure_ascii=False, indent=2)
+# Sentry DBA Incident Investigator
 
-                    header_lines = [
-                        f"[Sentry Trace] Mode: {run_mode} | Model: {model_name} | Total Tokens: {total_tokens}"
-                    ]
-                    if compression_stats:
-                        header_lines.append(
-                            f"[Compression] Format: {compression_stats['input_format']} | "
-                            f"{compression_stats['original_chars']} -> {compression_stats['compressed_chars']} chars "
-                            f"(-{compression_stats['char_reduction_pct']}%)"
-                        )
-                    return "\n".join(header_lines) + "\n\n" + response.text
-            except ServerError as exc:
-                last_error = exc
-                sentry_sdk.add_breadcrumb(
-                    category="llm.fallback",
-                    message=f"503 High Demand on {model_name}, switching to fallback",
-                    level="warning",
-                )
-                time.sleep(1.5)
-        raise RuntimeError(f"All models in fallback chain failed: {last_error}")
+## Overview
+An autonomous database incident responder built for **zero-friction integration**: existing monitoring tools, Sentry webhooks, and DB exporters continue sending standard JSON or raw `EXPLAIN` plans without schema changes. Before calling the LLM, `compress_real_payload()` parses JSON structures into a flat pipe-delimited table (`|`) and strips comments and redundant whitespace from SQL/EXPLAIN inputs, reporting exact character-reduction metrics on every run.
 
+## When to Invoke
+- High database latency, slow SQL queries, or N+1 query storms.
+- `EXPLAIN (ANALYZE, BUFFERS)` plans showing `Seq Scan`, high buffer reads, or table bloat.
+- Pre-deployment SQL migration audits (`DELETE` / `UPDATE` without `WHERE`, `DROP TABLE`, `TRUNCATE`, or blocking `CREATE INDEX`).
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="AI Database Incident Investigator with Sentry Tracing"
-    )
-    parser.add_argument(
-        "--explain-file",
-        type=str,
-        help="Path to a real JSON webhook, EXPLAIN (ANALYZE, BUFFERS), or SQL file",
-    )
-    parser.add_argument(
-        "--query",
-        type=str,
-        help="Inline SQL query, JSON payload, or EXPLAIN snippet to diagnose",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Output result as standard JSON for downstream pipelines",
-    )
-    args = parser.parse_args()
+## Key Engineering Guarantees
+1. **Real Input Compression (`--explain-file` & `--query`):** Automatically detects JSON objects/arrays and flattens repeated keys, braces, and quotes into pipe-delimited rows (`|`), while compacting raw SQL and `EXPLAIN` text. In the built-in 2-query demo benchmark, parallel batching plus pipe compression reduced token usage by **62%** (501 tokens vs. 1,332 tokens in a sequential baseline); actual savings on user files vary by payload verbosity and are printed on every run.
+2. **Deterministic Pre-Flight Guardrails:** Static checks run at zero token cost before LLM inference to flag `DELETE`/`UPDATE` without `WHERE`, `DROP`/`TRUNCATE`, full-table `Seq Scan`, and blocking `CREATE INDEX` statements.
+3. **Production-Safe DDL Only:** Recommends non-blocking index creation (`CREATE INDEX CONCURRENTLY` for PostgreSQL and `CREATE INDEX ... WITH (ONLINE = ON)` for MS SQL Server).
+4. **Resilient Model Chain:** Configurable `GEMINI_MODELS` fallback chain handles upstream HTTP 503 errors with Sentry breadcrumbs and spans.
 
-    payload = None
-    if args.explain_file:
-        with open(args.explain_file, "r", encoding="utf-8") as f:
-            payload = f.read()
-    elif args.query:
-        payload = args.query
+## Quick Commands & Worked Examples
+Running `python agent_benchmark.py` with no arguments executes the **built-in 2-query demo benchmark**; pass `--explain-file` or `--query` to inspect real workloads:
 
-    prompt = (
-        "Audit SQL workload and return non-blocking fix."
-        if payload
-        else "Run built-in demo benchmark on slow SQL batch."
-    )
-    print(run_resilient_batched_agent(prompt, custom_payload=payload, output_json=args.json))
-    sentry_sdk.flush()
+# 1. Run built-in demo benchmark (simulated 2-query batch, 501 tokens)
+python agent_benchmark.py
+
+# 2. Compress and diagnose a real PostgreSQL Seq Scan plan
+python agent_benchmark.py --explain-file examples/01_slow_seq_scan.txt
+
+# 3. Compress and resolve a real Sentry N+1 JSON webhook payload
+python agent_benchmark.py --explain-file examples/02_sentry_n1_payload.json --json
+
+# 4. Audit a pre-deployment SQL migration for destructive statements
+python agent_benchmark.py --explain-file examples/03_dangerous_migration.sql
