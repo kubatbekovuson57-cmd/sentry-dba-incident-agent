@@ -1,28 +1,24 @@
-# 🛡 AI Database Incident Investigator (Sentry Agent Tracing + Zero-Friction Adapter)
+# AI Database Incident Investigator
 
-Autonomous Principal DBA agent built with **Google GenAI SDK** and **Sentry Python SDK 3.x Agent Tracing**, packaged as an agent-ready skill (`SKILL.md`).
+Principal DBA diagnostic skill for PostgreSQL and MS SQL Server built with Google GenAI SDK and Sentry Python SDK 2.x, packaged as `SKILL.md`.
 
-## Key Architecture Highlights
-- **Zero-Friction JSON Compression Adapter:** Existing monitoring and DB systems continue emitting standard JSON with zero schema changes. The agent strips redundant syntax on the fly right before LLM inference, cutting token consumption by **62%+**.
-- **2027-Proof Model Configuration:** Configure fallback models via `GEMINI_MODELS` environment variable without modifying source code.
-- **Deterministic Guardrails + Live EXPLAIN CLI:** Catches `DELETE`/`UPDATE` without `WHERE` and blocking `CREATE INDEX` statements at zero token cost, and parses live `EXPLAIN (ANALYZE, BUFFERS)` plans.
-- **Federated Peer:** Connected to [SQL-Guard Agentic Hub](https://github.io).
-## Benchmark Progression (Sentry Traces)
-- **v1 (Sequential Baseline):** 1,332 tokens — sequential tool calls without caching.
-- **v2 (Tool Caching):** 906 tokens (-32%) — eliminated duplicate DB scans.
-- **v3 (Parallel Batch + 503 Fallback):** 705 tokens (-47%) — concurrent `ThreadPoolExecutor` batching.
-- **v4 (JSON Compression + Concise Output + Zero-Friction Adapter):** 501 tokens (-62%) — internal JSON-to-pipe adapter, deterministic pre-check, and compact Markdown output.
+## Key Features
+- **Live Payload Compression (`--explain-file` & `--query`):** Accepts standard JSON webhooks or raw `EXPLAIN (ANALYZE, BUFFERS)` plans with zero schema changes, converting JSON to a flat pipe-delimited format (`|`) and reporting exact character savings on each run.
+- **Configurable Model Chain:** Uses `GEMINI_MODELS` (`gemini-2.5-flash,gemini-2.5-pro` by default) to handle upstream HTTP 503 spikes without code edits.
+- **Deterministic Pre-Flight Guardrails:** Flags `DELETE`/`UPDATE` without `WHERE`, `DROP`/`TRUNCATE`, full-table `Seq Scan`, and blocking `CREATE INDEX` statements at zero token cost.
+
+## Benchmark Progression (Built-in 2-Query Demo)
+- **v1 (Sequential Baseline):** 1,332 tokens
+- **v2 (Tool Caching):** 906 tokens (-32%)
+- **v3 (Parallel Batch + 503 Fallback):** 705 tokens (-47%)
+- **v4 (Pipe Compression + Concise Output):** 501 tokens (-62%)
+
 ## Quickstart
-```bash
 pip install -r requirements.txt
 export SENTRY_DSN="your_sentry_dsn"
 export GEMINI_API_KEY="your_gemini_api_key"
-export GEMINI_MODELS="gemini-3.5-flash-lite,gemini-3.5-flash"
 
-# Run benchmark
 python agent_benchmark.py
-
-# Analyze a real EXPLAIN file or SQL query
-python agent_benchmark.py --explain-file plan.txt
-python agent_benchmark.py --query "DELETE FROM transactions;"
-```
+python agent_benchmark.py --explain-file examples/01_slow_seq_scan.txt
+python agent_benchmark.py --explain-file examples/02_sentry_n1_payload.json --json
+python agent_benchmark.py --explain-file examples/03_dangerous_migration.sql
