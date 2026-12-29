@@ -9,7 +9,6 @@ from google import genai
 from google.genai import types
 from google.genai.errors import ServerError
 
-# Initialize Sentry SDK with 100% trace sampling for Agent Observability
 sentry_sdk.init(
     dsn=os.getenv("SENTRY_DSN", ""),
     traces_sample_rate=1.0,
@@ -17,13 +16,11 @@ sentry_sdk.init(
 
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-# Configurable model fallback chain
 DEFAULT_MODELS = "gemini-2.5-flash,gemini-2.5-pro"
 MODELS_CHAIN = [
     m.strip() for m in os.getenv("GEMINI_MODELS", DEFAULT_MODELS).split(",") if m.strip()
 ]
 
-# --- DETERMINISTIC GUARDRAILS & REAL INPUT COMPRESSION ---
 
 def check_sql_safety_and_plan(raw_input: str) -> list:
     """Static pre-check before LLM reasoning to catch critical risks at zero token cost."""
@@ -93,7 +90,6 @@ def compress_real_payload(raw_text: str) -> tuple[str, dict]:
     Real compression pipeline for user-supplied files or inline inputs:
     1. If valid JSON (dict or list), extracts records and converts to pipe-delimited wire format.
     2. If raw SQL or EXPLAIN (ANALYZE, BUFFERS), strips comments, blank lines, and redundant whitespace.
-    Returns (compressed_text, stats_dict).
     """
     original_chars = len(raw_text)
     stripped = raw_text.strip()
@@ -141,8 +137,6 @@ def compress_real_payload(raw_text: str) -> tuple[str, dict]:
     }
     return compressed, stats
 
-
-# --- TOOLS ---
 
 def investigate_db_bottlenecks_batch(threshold_ms: int = 500) -> str:
     """Built-in demo benchmark: parallel batch collection with JSON-to-pipe compression."""
@@ -197,8 +191,6 @@ def analyze_real_explain_payload(compressed_payload: str) -> str:
     ):
         return compressed_payload
 
-
-# --- AGENT ---
 
 def run_resilient_batched_agent(
     incident_prompt: str, custom_payload: str = None, output_json: bool = False
@@ -261,17 +253,20 @@ def run_resilient_batched_agent(
                     chat = client.chats.create(model=model_name, config=config)
                     response = chat.send_message(final_prompt)
                     total_tokens = 0
-                    if response.usage_metadata:
-                        total_tokens = response.usage_metadata.total_token_count
+                                        if response.usage_metadata:
+                        meta = response.usage_metadata
+                        total_tokens = meta.total_token_count
                         llm_span.set_attribute(
                             "gen_ai.usage.input_tokens",
-                            response.usage_metadata.prompt_token_count,
+                            meta.prompt_token_count,
                         )
                         llm_span.set_attribute(
                             "gen_ai.usage.output_tokens",
-                            response.usage_metadata.candidates_token_count,
+                            meta.candidates_token_count,
                         )
-                        root_span.set_attribute("total_tokens", total_tokens)
+                        root_span.set_attribute(
+                            "total_tokens", total_tokens
+                        )
 
                     if output_json:
                         result_obj = {
@@ -283,27 +278,34 @@ def run_resilient_batched_agent(
                         }
                         if compression_stats:
                             result_obj["compression"] = compression_stats
-                        return json.dumps(result_obj, ensure_ascii=False, indent=2)
+                        return json.dumps(
+                            result_obj, ensure_ascii=False, indent=2
+                        )
 
                     header_lines = [
-                        f"[Sentry Trace] Mode: {run_mode} | Model: {model_name} | Total Tokens: {total_tokens}"
+                        f"[Sentry Trace] Mode: {run_mode} | "
+                        f"Model: {model_name} | "
+                        f"Total Tokens: {total_tokens}"
                     ]
                     if compression_stats:
+                        fmt = compression_stats["input_format"]
+                        orig = compression_stats["original_chars"]
+                        comp = compression_stats["compressed_chars"]
+                        pct = compression_stats["char_reduction_pct"]
                         header_lines.append(
-                            f"[Compression] Format: {compression_stats['input_format']} | "
-                            f"{compression_stats['original_chars']} -> {compression_stats['compressed_chars']} chars "
-                            f"(-{compression_stats['char_reduction_pct']}%)"
+                            f"[Compression] Format: {fmt} | "
+                            f"{orig} -> {comp} chars (-{pct}%)"
                         )
                     return "\n".join(header_lines) + "\n\n" + response.text
             except ServerError as exc:
                 last_error = exc
                 sentry_sdk.add_breadcrumb(
                     category="llm.fallback",
-                    message=f"503 High Demand on {model_name}, switching to fallback",
+                    message=f"503 on {model_name}, switching fallback",
                     level="warning",
                 )
                 time.sleep(1.5)
-        raise RuntimeError(f"All models in fallback chain failed: {last_error}")
+        raise RuntimeError(f"All models failed: {last_error}")
 
 
 if __name__ == "__main__":
@@ -313,17 +315,17 @@ if __name__ == "__main__":
     parser.add_argument(
         "--explain-file",
         type=str,
-        help="Path to a real JSON webhook, EXPLAIN (ANALYZE, BUFFERS), or SQL file",
+        help="Path to JSON webhook, EXPLAIN, or SQL file",
     )
     parser.add_argument(
         "--query",
         type=str,
-        help="Inline SQL query, JSON payload, or EXPLAIN snippet to diagnose",
+        help="Inline SQL query, JSON payload, or EXPLAIN snippet",
     )
     parser.add_argument(
         "--json",
         action="store_true",
-        help="Output result as standard JSON for downstream pipelines",
+        help="Output result as standard JSON",
     )
     args = parser.parse_args()
 
@@ -339,6 +341,8 @@ if __name__ == "__main__":
         if payload
         else "Run built-in demo benchmark on slow SQL batch."
     )
-    print(run_resilient_batched_agent(prompt, custom_payload=payload, output_json=args.json))
+    out = run_resilient_batched_agent(
+        prompt, custom_payload=payload, output_json=args.json
+    )
+    print(out)
     sentry_sdk.flush()
-    
