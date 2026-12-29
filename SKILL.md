@@ -20,18 +20,20 @@ An autonomous database incident responder designed for **zero-friction integrati
 2. **Ultra-Lean Token Efficiency:** Parallel batch collection + internal JSON-to-compact-wire compression + zero-thinking fast path cuts token consumption by **62%** (from 1,332 down to 501 tokens) compared to naive sequential agents.
 3. **Production-Safe DDL Only:** Always recommends `CREATE INDEX CONCURRENTLY` (PostgreSQL) and `CREATE INDEX ... WITH (ONLINE = ON)` (MS SQL Server).
 4. **Resilient & Future-Proof:** Configurable `GEMINI_MODELS` fallback chain survives upstream HTTP 503 spikes and model upgrades through 2027 without code edits.
-
-## Quick Commands
+## Connected Ecosystem
+Federated partner node to [SQL-Guard Agentic Hub](https://kubatbekovuson57-cmd.github.io/agentic-sql-guard/) for interactive B-Tree TCO modeling, PII leak attestation, and Human-in-the-Loop approval gates.
+## Quick Commands & Worked Examples
+The archive includes ready-to-run reference payloads inside `examples/`:
 ```bash
-# Run built-in parallel batch benchmark
+# 1. Run built-in parallel batch benchmark (501 tokens / -62% savings)
 python agent_benchmark.py
 
-# Diagnose a real EXPLAIN (ANALYZE, BUFFERS) or JSON export file
-python agent_benchmark.py --explain-file slow_query.txt
+# 2. Diagnose a real 12.5M-row PostgreSQL Seq Scan plan
+python agent_benchmark.py --explain-file examples/01_slow_seq_scan.txt
 
-# Audit an inline SQL query and return standard JSON for CI/CD or webhooks
-python agent_benchmark.py --query "DELETE FROM transactions;" --json
+# 3. Compress & resolve a standard Sentry N+1 JSON webhook payload
+python agent_benchmark.py --explain-file examples/02_sentry_n1_payload.json --json
+
+# 4. Audit a dangerous pre-deployment SQL migration
+python agent_benchmark.py --explain-file examples/03_dangerous_migration.sql
 ```
-
-## Connected Ecosystem
-Federated partner node to [SQL-Guard Agentic Hub](https://github.io) for interactive B-Tree TCO modeling, PII leak attestation, and Human-in-the-Loop approval gates.
