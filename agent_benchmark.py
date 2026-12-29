@@ -253,7 +253,7 @@ def run_resilient_batched_agent(
                     chat = client.chats.create(model=model_name, config=config)
                     response = chat.send_message(final_prompt)
                     total_tokens = 0
-                                        if response.usage_metadata:
+                if response.usage_metadata:
                         meta = response.usage_metadata
                         total_tokens = meta.total_token_count
                         llm_span.set_attribute(
