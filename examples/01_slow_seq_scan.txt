@@ -1,0 +1,6 @@
+Seq Scan on orders  (cost=0.00..485920.12 rows=1250 width=128) (actual time=1840.22..3412.85 rows=1180 loops=1)
+  Filter: ((customer_id = 84920) AND (status = 'PENDING'))
+  Rows Removed by Filter: 12498820
+  Buffers: shared hit=1240 read=184200
+Planning Time: 0.45 ms
+Execution Time: 3415.10 ms
