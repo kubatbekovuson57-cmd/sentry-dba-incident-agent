@@ -1,0 +1,14 @@
+{
+  "event_id": "992f84c2e17b4d3a8f19c6e2b4d8a105",
+  "project": "checkout-api-prod",
+  "engine": "PostgreSQL 16",
+  "incident_type": "N+1 Query Storm",
+  "trace_summary": {
+    "transaction": "GET /api/v1/orders/history",
+    "total_duration_ms": 1890.4,
+    "repeated_query": "SELECT id, sku, quantity, unit_price FROM order_items WHERE order_id = $1;",
+    "executions_count": 1420,
+    "rows_scanned_total": 48900,
+    "table_size_mb": 2140
+  }
+}
